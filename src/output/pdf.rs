@@ -56,32 +56,28 @@ fn reencode_to_png(data: &[u8]) -> Option<Vec<u8>> {
     Some(buf.into_inner())
 }
 
-/// 字体缓存键：字体字节地址 + 长度 + 集合内索引。
+/// 字体缓存键：字体 Blob 身份 + 集合内索引。
 ///
-/// `data_ptr` 只在缓存条目持有对应 `Arc<Vec<u8>>` 期间有效——条目本身就持有它
-/// （见 [`FontCacheEntry::data`]），所以只要条目还在，这份分配就不可能被释放，
-/// 更不可能被另一份字体复用（杜绝「地址回收后重新分配」导致的错误命中）。
-/// 每次命中都会 `debug_assert` 校验内容，Release 下则是零开销的指针比较。
+/// lievisual 0.4 起 `TextRun::font_data` 是内部 Arc 共享的 `Blob<u8>`，带唯一
+/// `id()`；`FontCacheEntry::data` 持有同一份 Arc，保证字节在缓存期间始终有效。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct FontCacheKey {
-    data_ptr: *const u8,
-    data_len: usize,
+    blob_id: u64,
     index: u32,
 }
 
 impl FontCacheKey {
-    fn from_font_data(font_data: &[u8], index: u32) -> Self {
+    fn from_font_data(font_data: &lievisual::parley::fontique::Blob<u8>, index: u32) -> Self {
         Self {
-            data_ptr: font_data.as_ptr(),
-            data_len: font_data.len(),
+            blob_id: font_data.id(),
             index,
         }
     }
 }
 
-/// 缓存条目：字体 + 其字节的强引用（后者保证 key 中的地址有效）。
+/// 缓存条目：字体 + 其字节的强引用（后者保证 Blob 数据一直有效）。
 struct FontCacheEntry {
-    data: Arc<Vec<u8>>,
+    data: Arc<dyn AsRef<[u8]> + Send + Sync>,
     index: u32,
     font: Font,
 }
@@ -405,14 +401,18 @@ impl<'a, 's> PdfRenderer<'a, 's> {
     /// 缓存未命中时先按**内容**比对已登记字体：相同字节若落在两份分配里也只
     /// 注册一份 `Font`（省掉一次字体解析）。这在正常情况下不会发生（lievisual
     /// 按 `Blob::id()` 共享同一份 `Arc`），属于防御。
-    fn font_for(&mut self, font_data: &Arc<Vec<u8>>, index: u32) -> Option<Font> {
-        let slice = font_data.as_slice();
-        let key = FontCacheKey::from_font_data(slice, index);
+    fn font_for(
+        &mut self,
+        font_data: &lievisual::parley::fontique::Blob<u8>,
+        index: u32,
+    ) -> Option<Font> {
+        let slice = font_data.data();
+        let key = FontCacheKey::from_font_data(font_data, index);
         if let Some(entry) = self.font_cache.get(&key) {
             debug_assert_eq!(
-                entry.data.as_slice(),
+                entry.data.as_ref().as_ref(),
                 slice,
-                "字体缓存命中了地址相同但内容不同的字体"
+                "字体缓存命中了 id 相同但内容不同的字体"
             );
             return Some(entry.font.clone());
         }
@@ -420,16 +420,17 @@ impl<'a, 's> PdfRenderer<'a, 's> {
         let reused = self
             .font_cache
             .values()
-            .find(|e| e.index == index && e.data.as_slice() == slice)
+            .find(|e| e.index == index && e.data.as_ref().as_ref() == slice)
             .map(|e| e.font.clone());
+        let (bytes, _) = font_data.clone().into_raw_parts();
         let font = match reused {
             Some(font) => font,
-            None => Font::new(krilla::Data::from(font_data.clone()), index)?,
+            None => Font::new(krilla::Data::from(bytes.clone()), index)?,
         };
         self.font_cache.insert(
             key,
             FontCacheEntry {
-                data: font_data.clone(),
+                data: bytes,
                 index,
                 font: font.clone(),
             },
@@ -835,8 +836,8 @@ impl<'a, 's> PdfRenderer<'a, 's> {
             }
         }
 
-        // `run.font_data` 是 lievisual 共享的 `Arc<Vec<u8>>`，以 Arc 克隆交给 krilla
-        // （`Data: From<Arc<Vec<u8>>>`），避免 `.to_vec()` 深拷贝整份字体。
+        // `run.font_data` 是 lievisual 共享的 `Blob<u8>`，取出底层 Arc 交给 krilla
+        // （`Data: From<Arc<dyn AsRef<[u8]> + Send + Sync>>`），避免深拷贝整份字体。
         let krilla_font = match self.font_for(&run.font_data, run.font_index) {
             Some(f) => f,
             None => return,

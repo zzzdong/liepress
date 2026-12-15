@@ -29,7 +29,9 @@ html5ever = "0.40"
 image = { version = "0.25" }
 liecharts = { version = "0.3.3", optional = true }
 liemermaid = { version = "0.3.1", optional = true }
-lievisual = "0.3.1"
+lievisual = "0.4"
+# liecharts 0.3.x 的 Scene 仍基于 lievisual 0.3.x，跨版本边界的渲染必须用同版本后端
+lievisual03 = { package = "lievisual", version = "0.3.1" }
 lightningcss = { version = "1.0.0-alpha.72", default-features = false }
 kamadak-exif = "0.6"
 krilla = "0.8"

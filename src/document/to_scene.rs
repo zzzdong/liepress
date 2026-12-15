@@ -98,6 +98,7 @@ impl SceneBuilder {
     ) {
         let fill = fill.unwrap_or_else(|| LColor::rgba(0, 0, 0, 0));
         let style = FillStrokeStyle {
+            blend: None,
             fill: Some(Fill::Solid(fill)),
             stroke,
         };
@@ -135,6 +136,7 @@ impl SceneBuilder {
     fn circle(&mut self, cx: f64, cy: f64, r: f64, fill: Option<LColor>, stroke: Option<Stroke>) {
         let fill = fill.unwrap_or_else(|| LColor::rgba(0, 0, 0, 0));
         let style = FillStrokeStyle {
+            blend: None,
             fill: Some(Fill::Solid(fill)),
             stroke,
         };

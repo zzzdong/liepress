@@ -29,7 +29,7 @@ impl BlockRenderer for LieChartsRenderer {
         let scale = opts.scale_factor();
         let mut scene = liecharts::render::to_scene(&elements, opts.width, opts.height);
         scene.scale = f64::from(scale);
-        let mut renderer = lievisual::render::VelloPixmapRenderer::new(rw, rh);
+        let mut renderer = lievisual03::render::VelloPixmapRenderer::new(rw, rh);
         let png = renderer.render_png(&scene);
         if png.is_empty() {
             return Err(RenderError::Render("liecharts 返回空图片".into()));
