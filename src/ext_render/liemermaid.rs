@@ -39,12 +39,13 @@ impl BlockRenderer for LieMermaidRenderer {
 }
 
 /// 把 [`liemermaid::error::DiagramError`] 映射为 [`RenderError`]：
-/// 解析/不支持的类型视为 Parse，其余布局/字体/渲染错误视为 Render。
+/// 解析 / 数据不合法视为 Parse（均为输入问题），渲染错误视为 Render。
+/// 显式列出全部变体（不用 `_`），这样上游删除变体时会在编译期暴露而非静默降级。
 fn map_diagram_error(e: liemermaid::error::DiagramError) -> RenderError {
     match e {
         liemermaid::error::DiagramError::Parse(_)
-        | liemermaid::error::DiagramError::UnsupportedType(_) => RenderError::Parse(e.to_string()),
-        _ => RenderError::Render(e.to_string()),
+        | liemermaid::error::DiagramError::InvalidData(_) => RenderError::Parse(e.to_string()),
+        liemermaid::error::DiagramError::RenderError(_) => RenderError::Render(e.to_string()),
     }
 }
 

@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.2.6]
+
+### Changed
+
+- 升级 `liecharts` 0.3.3 → 0.3.5、`liemermaid` 0.3.1 → 0.3.2：两者均已迁移到
+  `lievisual` 0.4。liepress 自身也已在 0.4 上，图表 / 图示代码块与文档主管线现在
+  **统一使用同一份 `lievisual` 0.4 后端**。
+- 移除跨版本渲染桥 `lievisual03`（`lievisual` 0.3.1 别名）：此前 `liecharts` 0.3.3
+  的 Scene 仍基于 lievisual 0.3.x，须用同版本后端光栅化；上游迁移到 0.4 后该别名
+  不再需要，`ext_render/liecharts.rs` 直接用 `lievisual::render::VelloPixmapRenderer`。
+- 移除 `rust-version`（MSRV）声明：实际最低工具链版本由 `lievisual` 等上游决定。
+
 ## [0.2.5]
 
 ### Changed
